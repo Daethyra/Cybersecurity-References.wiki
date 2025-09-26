@@ -29,18 +29,24 @@ To execute a golden ticket attack, an attacker must already have domain administ
 	- Evade detection by appearing as a legitimate user
 
 Unlike [Pass-the-Hash](https://www.crowdstrike.com/en-us/cybersecurity-101/cyberattacks/pass-the-hash-attack/) or Pass-the-Ticket attacks, a golden ticket attack does not require re-authentication, making it significantly harder to detect. [1](https://www.crowdstrike.com/en-us/cybersecurity-101/cyberattacks/golden-ticket-attack/)
+
 ### Create Golden Kerberos Ticket
+
 #### Metasploit Framework
+
 > The following workflow requires a Meterpreter session to be followed exactly as written
 
 **Meterpreter Steps**:
 1. `load kiwi`
 2. `golden_ticket_create -d LIFELINE.local -k 43460d636f269c709b20049cee36ae7a -s S-1-5-21-1304479805-1949792208-3801273171 -u daethyra -t goldenkrb.ticket`
+
 #### Find Domain SID
 
 `nxc ldap 10.0.2.7 -u daethyra -p Password1@ --get-sid`
 - Running with `-k` flag, [as shown here](https://www.netexec.wiki/ldap-protocol/find-domain-sid), repeatedly failed to extract the SID
+
 ## Silver Ticket Attacks
+
 Silver Tickets are forged Kerberos Ticket Granting Service (TGS) tickets, also called service tickets. As shown in the following graphic, there is no AS-REQ / AS-REP (steps 1 & 2) and no TGS-REQ / TGS-REP (steps 3 & 4) communication with the Domain Controller. Since a Silver Ticket is a forged TGS, there is no communication with a Domain Controller.
 - Alluded to at BlackHat during the “Golden Ticket” presentation (Duckwall/Delpy) and discussed partly during Tim Medin’s DerbyCon 2014 talk. Skip & Benjamin have provided additional information on Silver Tickets since, but confusion remains.
 - The Kerberos Silver Ticket is a valid Ticket Granting Service (TGS) Kerberos ticket since it is encrypted/signed by the service account configured with a Service Principal Name for each server the Kerberos-authenticating service runs on.
@@ -52,8 +58,11 @@ Silver Tickets are forged Kerberos Ticket Granting Service (TGS) tickets, also c
 - Any event logs are on the targeted server.
 
 In my opinion, Silver Tickets can be more dangerous than Golden Tickets – while the scope is more limited than Golden Tickets, the required hash is easier to get and there is no communication with a DC when using them, so detection is more difficult than Golden Tickets. [7](https://www.ivoidwarranties.tech/posts/pentesting-tuts/ad/kerberos-silver-tickets/)
+
 ### Creating Silver Tickets
+
 #### Why Silver Tickets?
+
 So when would it make sense to make a silver ticket? Often when dumping a machine's local Security Account Manager (SAM) hashes, it is observed that a local administrator’s logon is denied.
 
 You may wish to attempt spraying a local SAM hash to look for valid access within the network.
@@ -73,7 +82,9 @@ Mimikatz> “privilege::debug” “sekurlsa::logonpasswords” exit
 ```
 
 #### Tools
+
 ##### Mimikatz 
+
 ###### Silver Ticket Command Reference:
 The Mimikatz command to create a golden or silver ticket is “kerberos::golden”
 - /domain – the fully qualified domain name. In this example: “lab.adsecurity.org”.
@@ -93,11 +104,14 @@ The following Mimikatz command creates a Silver Ticket for the CIFS service on t
 mimikatz> “kerberos::golden /admin:LukeSkywalker /id:1106 /domain:lab.adsecurity.org /sid:S-1-5-21-1473643419-774954089-2222329127 /target:adsmswin2k8r2.lab.adsecurity.org /rc4:d7e2b80507ea074ad59f152a1ba20458 /service:cifs /ptt” exit
 ```
 ##### Crackmapexec & [Impacket's](https://github.com/SecureAuthCorp/impacket) [ticketer.py](https://github.com/SecureAuthCorp/impacket/blob/master/examples/ticketer.py)
+
 ###### Dump LSA Using Domain Account and NTLM Hash:
 `crackmapexec smb 10.0.2.0/24 -d LIFELINE.local -u mmeow -H aad3b435b51404eeaad3b435b51404ee:64f12cddaa88057e06a81b54e73b949b --lsa`
 
 > Note: A password may be used in place of the hash.
+
 ###### Create Silver Tickets: 
+
 Requirements:
 - SPN for the service we want to access
 - Domain name
@@ -115,17 +129,23 @@ Our silver ticket file located in Administrator.ccache is now saved on our machi
 
 `export KRB5CCNAME=Administrator.ccache`
 [8](https://www.optiv.com/insights/source-zero/blog/kerberos-domains-achilles-heel)
+
 #### Silver Ticket Required Parameters
+
 - `/target` – the target server’s FQDN.
 - `/service` – the kerberos service running on the target server. This is the Service Principal Name class (or type) such as cifs, http, mssql.
 - `/rc4` – the NTLM hash for the service (computer account or user account)
+
 #### Silver Ticket Default Groups:
+
 - Domain Users SID: S-1-5-21-513
 - Domain Admins SID: S-1-5-21-512
 - Schema Admins SID: S-1-5-21-518
 - Enterprise Admins SID: S-1-5-21-519
 - Group Policy Creator Owners SID: S-1-5-21-520
+
 #### Persistence With Computer Accounts
+
 Once the attacker has access to the computer account password hash, the account can be used as a “user” account to query Active Directory, but the more interesting use case is to create Silver Tickets to access computer hosted services with admin rights. Since the Domain computer account password change policies are more of a guideline since they aren’t forced to change by the Domain Controllers (set to 30 days by default but up to the computer to actually change the password), it’s possible that once an attacker gains knowledge of the computer account password, it could be used for a long time. Active Directory does not prevent a computer account from accessing AD resources even if the computer account password hasn’t changed in years.
 
 The attacker could also prevent the computer account password from changing:
@@ -139,9 +159,13 @@ HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\Netlogon\Parameters\Disable
 	1. If enabled, the domain controller will refuse computer account password change requests. If it is enabled, this setting does not allow a domain controller to accept any changes to a computer account’s password.” This is a valid (and current) method for an attacker to persist access even after all the user, admin, and service account passwords are changed.
 
 In normal Kerberos operations, the authentication ticket (TGT) is used to request service tickets (TGS) for each Kerberos enabled service. Silver Tickets bypass this normal process by injecting the forged Kerberos TGS tickets directly. Multiple Silver Tickets may be required to access the target service(s). [7](https://www.ivoidwarranties.tech/posts/pentesting-tuts/ad/kerberos-silver-tickets/)
+
 # Advanced Techniques
+
 ## Diamond and Sapphire Attacks
+
 Both the Sapphire and Diamond Ticket attacks decrypt a legitimate TGT and change its PAC, and in order to do that, the adversary needs to have access to the [KRBTGT](https://adsecurity.org/?p=483) account’s key (the password hash). The KRBTGT account, as described by [Microsoft TechNet (now Microsoft Docs)](https://docs.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-R2-and-2012/dn745899\(v=ws.11\)?redirectedfrom=MSDN), is a local default account that acts as a service account for the KDC service.
+
 ### Sapphire Ticket
 The Sapphire ticket attack (introduced by [Charlie Bromberg](https://twitter.com/_nwodtuhs)), requires getting credentials of any user in the domain. Let's call that user Joe. Joe’s credentials will be used to obtain a TGT (using a regular [KRB_AS_REQ](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-kile/b4af186e-b2ff-43f9-b18e-eedb366abf13)) and later to decrypt the PAC of a high-privileged user.
 
@@ -153,6 +177,7 @@ Once the TGT is received, the adversary will use the U2U + S4U2Self:
     3. Joe’s TGT will be added to the additional-tickets field
     4. ENC-TKT-IN-SKEY flag in the KDC Option is set
 3. Obtain a service ticket for the impersonated user [2](https://unit42.paloaltonetworks.com/next-gen-kerberos-attacks/)
+
 ### Diamond Ticket
 The first part of the Diamond Ticket attack (introduced by [Charlie Clark](https://twitter.com/exploitph) and [Andrew Schwartz](https://twitter.com/4ndr3w6s)) is obtaining a TGT. This can be done by using one of the following techniques:
 - Adversaries will use the low-privileged user’s credentials to initiate a KRB_AS_REQ, which will result in a legitimate TGT.
@@ -165,11 +190,12 @@ After modifying the ticket, an attacker can escalate their privileges using one 
 
 In this scenario the attacker will need to change the cname field in the ticket as well as the PAC. This method will result in a forged ticket under the name of the domain admin (or any other user in the domain), which is pretty similar to the [Golden Ticket](https://attack.mitre.org/techniques/T1558/001/) attack.
 - Elevating a normal domain user’s privileges to domain admin privileges by modifying the PAC. [2](https://unit42.paloaltonetworks.com/next-gen-kerberos-attacks/)
+
 #### Why are these attacks useful?
 Diamond and Sapphire Tickets are forged TGTs created by modifying a legitimate TGT, which gives it additional privileges or a new identity. While many Golden Ticket detections are based on the absence of a TGT creation by a legitimate DC, the new attacks manipulate a legitimate TGT that was issued by the DC, which makes them harder to detect.
 
 After the TGT is forged, the attacker uses it to request a TGS to any service or resource they desire. For example, they can request access to all computers, files and folders in the domain. [2](https://unit42.paloaltonetworks.com/next-gen-kerberos-attacks/)
-## Unconstrained Delegation
+
 # Resources
 1. https://www.crowdstrike.com/en-us/cybersecurity-101/cyberattacks/golden-ticket-attack/
 2. https://unit42.paloaltonetworks.com/next-gen-kerberos-attacks/
