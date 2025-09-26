@@ -13,7 +13,6 @@ A Kerberos authentication would consist of the following steps:
 4. The TGS is encrypted and sent back to the requesting user (TGS-REP).
 5. The user connects to the server hosting the service requested and presents the TGS (AP-REQ) in order to access the service.
 6. The application server sends an (AP-REP) to the client. [2](https://unit42.paloaltonetworks.com/next-gen-kerberos-attacks/)
-![[Pasted image 20250401185352.png]]
 
 Kerberos uses authentication tokens, or tickets, to verify identities of Active Directory entities. This includes users, service accounts, domain admins, and [computers](https://adsecurity.org/?p=280). All of those entities have a password in Active Directory (AD), even though you might not have actually created or changed it manually. [4](https://www.varonis.com/blog/kerberos-attack-silver-ticket)
 ## Golden Ticket Attacks
@@ -42,7 +41,7 @@ Unlike [Pass-the-Hash](https://www.crowdstrike.com/en-us/cybersecurity-101/cybe
 `nxc ldap 10.0.2.7 -u daethyra -p Password1@ --get-sid`
 - Running with `-k` flag, [as shown here](https://www.netexec.wiki/ldap-protocol/find-domain-sid), repeatedly failed to extract the SID
 ## Silver Ticket Attacks
-Silver Tickets are forged Kerberos Ticket Granting Service (TGS) tickets, also called service tickets. As shown in the following graphic, there is no AS-REQ / AS-REP (steps 1 & 2) and no TGS-REQ / TGS-REP (steps 3 & 4) communication with the Domain Controller. Since a Silver Ticket is a forged TGS, there is no communication with a Domain Controller.![[Pasted image 20250401185707.png]]
+Silver Tickets are forged Kerberos Ticket Granting Service (TGS) tickets, also called service tickets. As shown in the following graphic, there is no AS-REQ / AS-REP (steps 1 & 2) and no TGS-REQ / TGS-REP (steps 3 & 4) communication with the Domain Controller. Since a Silver Ticket is a forged TGS, there is no communication with a Domain Controller.
 - Alluded to at BlackHat during the “Golden Ticket” presentation (Duckwall/Delpy) and discussed partly during Tim Medin’s DerbyCon 2014 talk. Skip & Benjamin have provided additional information on Silver Tickets since, but confusion remains.
 - The Kerberos Silver Ticket is a valid Ticket Granting Service (TGS) Kerberos ticket since it is encrypted/signed by the service account configured with a Service Principal Name for each server the Kerberos-authenticating service runs on.
 - While a Golden ticket is a forged TGT valid for gaining access to any Kerberos service, the silver ticket is a forged TGS. This means the Silver Ticket scope is limited to whatever service is targeted on a specific server.
@@ -57,7 +56,7 @@ In my opinion, Silver Tickets can be more dangerous than Golden Tickets – whil
 #### Why Silver Tickets?
 So when would it make sense to make a silver ticket? Often when dumping a machine's local Security Account Manager (SAM) hashes, it is observed that a local administrator’s logon is denied.
 
-You may wish to attempt spraying a local SAM hash to look for valid access within the network:![[Pasted image 20250417163919.png]]
+You may wish to attempt spraying a local SAM hash to look for valid access within the network.
 
 In order to create or forge a Silver Ticket, the attacker has to gain knowledge of the password data (password hash) for the target service. If the target service is running under the context of a user account, like MS SQL, then that Service Account’s password hash is required in order to create a Silver Ticket.
 
@@ -72,7 +71,7 @@ If an attacker can gain admin rights to the computer (to gain debug access) or b
 ```
 Mimikatz> “privilege::debug” “sekurlsa::logonpasswords” exit
 ```
-![[Pasted image 20250401190151.png]]
+
 #### Tools
 ##### Mimikatz 
 ###### Silver Ticket Command Reference:
@@ -96,7 +95,7 @@ mimikatz> “kerberos::golden /admin:LukeSkywalker /id:1106 /domain:lab.adsecuri
 ##### Crackmapexec & [Impacket's](https://github.com/SecureAuthCorp/impacket) [ticketer.py](https://github.com/SecureAuthCorp/impacket/blob/master/examples/ticketer.py)
 ###### Dump LSA Using Domain Account and NTLM Hash:
 `crackmapexec smb 10.0.2.0/24 -d LIFELINE.local -u mmeow -H aad3b435b51404eeaad3b435b51404ee:64f12cddaa88057e06a81b54e73b949b --lsa`
-![[Pasted image 20250417164627.png]]
+
 > Note: A password may be used in place of the hash.
 ###### Create Silver Tickets: 
 Requirements:
